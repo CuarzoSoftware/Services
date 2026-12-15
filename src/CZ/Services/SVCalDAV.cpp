@@ -42,6 +42,8 @@ std::vector<SVCalDAVCalendar> SVCalDAV::calendars(const std::string &calendarHom
             cal.color = color.substr(0, 7);
 
         // Without the set it holds anything
+        cal.todos = true;
+
         if (const xmlNode *set { Prop(props, NsCalDAV, "supported-calendar-component-set") })
         {
             cal.events = cal.todos = false;
@@ -360,12 +362,17 @@ static std::string CalendarProps(const std::string &name, const std::string &col
 
 std::string SVCalDAV::createCalendar(const std::string &url, const std::string &name, const std::string &color) noexcept
 {
-    return CalendarError(request("MKCALENDAR", url,
+    return CalendarError(makeCalendar(url, name, color, "VEVENT"));
+}
+
+SVCalDAV::Response SVCalDAV::makeCalendar(const std::string &url, const std::string &name, const std::string &color, const std::string &component) noexcept
+{
+    return request("MKCALENDAR", url,
         R"(<?xml version="1.0" encoding="utf-8"?>)"
         R"(<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>)"
         + CalendarProps(name, color) +
-        R"(<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>)"
-        R"(</d:prop></d:set></c:mkcalendar>)"));
+        "<c:supported-calendar-component-set><c:comp name=\"" + XmlEscape(component) + "\"/></c:supported-calendar-component-set>"
+        R"(</d:prop></d:set></c:mkcalendar>)");
 }
 
 SVCalDAV::Response SVCalDAV::updateCalendar(const std::string &url, const std::string &name, const std::string &color) noexcept

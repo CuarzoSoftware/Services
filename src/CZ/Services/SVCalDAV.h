@@ -102,6 +102,14 @@ public:
     std::string createCalendar(const std::string &url, const std::string &name, const std::string &color) noexcept;
 
     /**
+     * @brief Creates a calendar that holds @p component ("VEVENT", or "VTODO": a list of reminders).
+     *
+     * The server's answer as it came (see createCalendar() for a text for the user): e.g. status 0
+     * if it couldn't be reached (it can be tried again), 403 if it isn't allowed.
+     */
+    Response makeCalendar(const std::string &url, const std::string &name, const std::string &color, const std::string &component) noexcept;
+
+    /**
      * @brief Changes the name (if not empty) or the color ("#RRGGBB", if not empty) of the
      *        calendar @p url. All or nothing: servers apply both or none.
      *
