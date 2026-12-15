@@ -28,10 +28,16 @@ namespace CZ
     class SVNotificationsClient;
     class SVNotificationsServer;
 
+    struct SVDAVResource;
+    class SVDAV;
+
     struct SVCalDAVCalendar;
-    struct SVCalDAVResource;
+    using SVCalDAVResource = SVDAVResource;
     struct SVCalDAVDiscovery;
     class SVCalDAV;
+
+    struct SVCardDAVAddressBook;
+    class SVCardDAV;
 
     struct SVAccount;
     class SVAccounts;

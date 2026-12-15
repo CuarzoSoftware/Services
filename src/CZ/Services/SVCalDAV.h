@@ -1,8 +1,7 @@
 #ifndef CZ_SVCALDAV_H
 #define CZ_SVCALDAV_H
 
-#include <CZ/Services/Services.h>
-#include <atomic>
+#include <CZ/Services/SVDAV.h>
 #include <string>
 #include <vector>
 
@@ -19,14 +18,6 @@ struct CZ::SVCalDAVCalendar
     bool readOnly { false };    ///< The account can't change it (e.g. a subscription or shared read-only)
 };
 
-/// An event resource of a calendar (an iCalendar object: an event and its changed occurrences).
-struct CZ::SVCalDAVResource
-{
-    std::string href;           ///< Absolute URL
-    std::string etag;           ///< Changes whenever it changes
-    std::string data;           ///< Its iCalendar text (empty if only its ETag was asked for)
-};
-
 /// What SVCalDAV::discover() found (or why it failed).
 struct CZ::SVCalDAVDiscovery
 {
@@ -40,7 +31,7 @@ struct CZ::SVCalDAVDiscovery
         Unauthorized,   ///< The user name or password was rejected
         Network,        ///< The server couldn't be reached (or its certificate isn't valid)
         Server,         ///< It answered something unexpected
-        Cancelled       ///< See SVCalDAV::setCancelFlag()
+        Cancelled       ///< See SVDAV::setCancelFlag()
     };
 
     Error error { Error::None };
@@ -48,6 +39,7 @@ struct CZ::SVCalDAVDiscovery
     std::string server;         ///< The URL that answered (what to store as the account's server)
     std::string principal;      ///< The user's principal URL
     std::string calendarHome;   ///< Where their calendars are
+    std::string addressBookHome; ///< Where their contacts are, if SVAccounts::discoverCalDAV() found them (see SVCardDAV)
     std::string displayName;    ///< The user's name, as the server knows it (may be empty)
     std::vector<SVCalDAVCalendar> calendars; ///< Found in calendarHome
 
@@ -58,30 +50,12 @@ struct CZ::SVCalDAVDiscovery
 /**
  * @brief A CalDAV (RFC 4791) client: finds an account's calendars, and makes requests to its server.
  *
- * Every function blocks (network requests): call them off the UI thread. Requests authenticate
- * with the user name and password given (Basic or Digest), over HTTPS (plain HTTP only if the
- * address given says so), and follow redirects (never from HTTPS to HTTP).
+ * Every function blocks (network requests): call them off the UI thread (see SVDAV).
  */
-class CZ::SVCalDAV
+class CZ::SVCalDAV : public CZ::SVDAV
 {
 public:
-    /// An HTTP response.
-    struct Response
-    {
-        long status { 0 };      ///< The HTTP status, 0 if it failed before getting one (see error)
-        std::string body;
-        std::string url;        ///< The URL that answered (after redirects): relative hrefs resolve against it
-        std::string etag;       ///< Its ETag header, if any
-        std::string error;      ///< Why it failed (network or TLS), empty if it got an answer
-    };
-
-    SVCalDAV(const std::string &username, const std::string &password) noexcept;
-
-    /**
-     * @brief Requests fail as cancelled while @p flag is true (checked as they transfer, e.g. to
-     *        stop a worker thread right away).
-     */
-    void setCancelFlag(const std::atomic<bool> *flag) noexcept { m_cancel = flag; }
+    using SVDAV::SVDAV;
 
     /**
      * @brief Finds the user's principal, calendar home and calendars.
@@ -141,25 +115,6 @@ public:
 
     /// Deletes the resource @p href (only if it still has @p etag, if not empty).
     Response deleteEvent(const std::string &href, const std::string &etag) noexcept;
-
-    /**
-     * @brief Makes a request (e.g. PROPFIND, REPORT, GET, PUT, DELETE) to @p url.
-     *
-     * @param depth The Depth header ("0", "1"), none if empty.
-     * @param contentType Of @p body ("application/xml; charset=utf-8" if empty and there's a body).
-     * @param headers More headers, e.g. "If-Match: \"etag\"".
-     */
-    Response request(const std::string &method, const std::string &url, const std::string &body = "",
-                     const std::string &depth = "", const std::string &contentType = "",
-                     const std::vector<std::string> &headers = {}) noexcept;
-
-    /// @p href (absolute, or relative to @p base) as an absolute URL.
-    static std::string Resolve(const std::string &base, const std::string &href) noexcept;
-
-private:
-    bool cancelled() const noexcept { return m_cancel && m_cancel->load(); }
-    std::string m_username, m_password;
-    const std::atomic<bool> *m_cancel {};
 };
 
 #endif // CZ_SVCALDAV_H

@@ -37,6 +37,7 @@ struct CZ::SVAccount
     std::string username;
     std::string principal;      ///< CalDAV: the user's principal URL
     std::string calendarHome;   ///< CalDAV: where their calendars are
+    std::string addressBookHome; ///< CardDAV: where their contacts are (empty: not known, see SVCardDAV::findHome())
     CZ::UInt32 services { Calendars };  ///< Turned on (see Service)
 
     /// @p service is turned on.
@@ -133,8 +134,8 @@ public:
     void setAccess(const std::string &appId, Access access) noexcept;
 
     /**
-     * @brief Finds the CalDAV server, principal and calendars of an account (see SVCalDAV::discover()),
-     *        off the UI thread.
+     * @brief Finds the CalDAV server, principal and calendars of an account (see SVCalDAV::discover())
+     *        and its contacts, if it has them (SVCalDAVDiscovery::addressBookHome), off the UI thread.
      *
      * @param address An email address, host name or URL.
      */

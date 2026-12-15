@@ -1,4 +1,5 @@
 #include <CZ/Services/SVAccounts.h>
+#include <CZ/Services/SVCardDAV.h>
 #include <CZ/Services/SVLog.h>
 #include <CZ/Services/Private/SVSecrets.h>
 #include <CZ/Services/Private/SVWorker.h>
@@ -251,6 +252,8 @@ void SVAccounts::Private::parseAccounts(const std::string &text) noexcept
             account->principal = value;
         else if (key == "CalendarHome")
             account->calendarHome = value;
+        else if (key == "AddressBookHome")
+            account->addressBookHome = value;
         else if (key == "Secret")
             account->secretInFile = value == "file";
         else if (key == "Services")
@@ -324,6 +327,7 @@ void SVAccounts::Private::saveAccounts() noexcept
                 "User=" + Clean(a.username) + "\n"
                 "Principal=" + Clean(a.principal) + "\n"
                 "CalendarHome=" + Clean(a.calendarHome) + "\n"
+                "AddressBookHome=" + Clean(a.addressBookHome) + "\n"
                 "Services=" + services + "\n"
                 "Secret=" + (a.secretInFile ? "file" : "keyring") + "\n";
     }
@@ -554,6 +558,15 @@ void SVAccounts::discoverCalDAV(const std::string &address, const std::string &u
         SVCalDAV client { username, password };
         client.setCancelFlag(cancel);
         SVCalDAVDiscovery discovery { client.discover(address) };
+
+        if (discovery.ok())
+        {
+            SVCardDAV cards { username, password };
+            SVDAV::Response failed;
+            cards.setCancelFlag(cancel);
+            discovery.addressBookHome = cards.findHome(discovery.server, discovery.principal, failed);
+        }
+
         return [done, discovery = std::move(discovery)]{ if (done) done(discovery); };
     });
 }
