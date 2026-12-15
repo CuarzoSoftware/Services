@@ -32,6 +32,9 @@ install_data(
 pkg         = import('pkgconfig')
 cz_core_dep = dependency('cz-core', fallback:['cz-core', 'cz_core_dep'])
 systemd_dep = dependency(['libsystemd', 'libelogind', 'basu'])
+curl_dep    = dependency('libcurl')     # CalDAV (SVCalDAV)
+xml_dep     = dependency('libxml-2.0')  # CalDAV's responses
+resolv_dep  = meson.get_compiler('cpp').find_library('resolv', required : false) # DNS SRV records (part of libc in newer glibc)
 
 # -------------- HEADERS --------------
 
@@ -44,7 +47,7 @@ cz_services = library(
     'cz-services',
     sources : run_command('find', './src/CZ/Services', '-type', 'f', '-name', '*.cpp', check : false).stdout().strip().split('\n'),
     include_directories : ['./src'],
-    dependencies : [cz_core_dep, systemd_dep],
+    dependencies : [cz_core_dep, systemd_dep, curl_dep, xml_dep, resolv_dep],
     soversion: VERSION_MAJOR,
     install : true)
 
