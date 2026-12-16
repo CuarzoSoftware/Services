@@ -133,6 +133,18 @@ static void Stop(pid_t pid) noexcept
     std::thread([pid]{ waitpid(pid, nullptr, 0); }).detach();
 }
 
+static bool InPath(const std::string &program) noexcept
+{
+    const char *path { getenv("PATH") };
+    std::istringstream dirs { path ? path : "/usr/local/bin:/usr/bin:/bin" };
+
+    for (std::string dir; std::getline(dirs, dir, ':');)
+        if (!dir.empty() && access((dir + "/" + program).c_str(), X_OK) == 0)
+            return true;
+
+    return false;
+}
+
 static std::string Trim(std::string s) noexcept
 {
     const auto b { s.find_first_not_of(" \t\r\n") };
@@ -697,7 +709,16 @@ void SVAudio::startMonitor() noexcept
 
     // A line per server event, e.g. "Event 'change' on sink #56"
     int fd { -1 };
-    m_monitorPid = Spawn({ "pactl", "subscribe" }, &fd, true);
+
+    // It only notices that this process is gone when it has something to write, so it'd outlive it:
+    // setpriv (util-linux) makes the kernel end it too, however this process ends
+    if (InPath("pactl"))
+    {
+        m_monitorPid = Spawn({ "setpriv", "--pdeathsig", "TERM", "pactl", "subscribe" }, &fd, true);
+
+        if (m_monitorPid < 0)
+            m_monitorPid = Spawn({ "pactl", "subscribe" }, &fd, true);
+    }
 
     if (m_monitorPid < 0)
     {
