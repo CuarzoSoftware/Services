@@ -32,6 +32,21 @@ public:
         std::string url;        ///< The URL that answered (after redirects): relative hrefs resolve against it
         std::string etag;       ///< Its ETag header, if any
         std::string error;      ///< Why it failed (network or TLS), empty if it got an answer
+
+        /// It did what was asked for (2xx).
+        bool ok() const noexcept { return status >= 200 && status < 300; }
+
+        /// What was asked for isn't there (any more).
+        bool gone() const noexcept { return status == 404 || status == 410; }
+
+        /// It failed, but it may work later (no connection, the password, a busy server), instead of being refused for good.
+        bool temporary() const noexcept
+        {
+            return status == 0 || status == 401 || status == 407 || status == 408 || status == 429 || status >= 500;
+        }
+
+        /// Why it failed, for the user: @ref error, or the status the server answered.
+        std::string reason() const noexcept { return error.empty() ? "The server answered " + std::to_string(status) : error; }
     };
 
     SVDAV(const std::string &username, const std::string &password) noexcept;

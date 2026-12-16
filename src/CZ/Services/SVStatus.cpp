@@ -1,6 +1,7 @@
 #include <CZ/Services/SVStatus.h>
 #include <CZ/Services/SVAudio.h>
 #include <CZ/Services/SVLog.h>
+#include <CZ/Core/CZBattery.h>
 #include <systemd/sd-bus.h>
 #include <unistd.h>
 #include <cmath>
@@ -276,17 +277,10 @@ void SVStatus::applyBattery(double percentage, UInt32 state, UInt32 warningLevel
         warningLevel == 3 ? BatteryWarning::Low : warningLevel == 4 ? BatteryWarning::Critical :
         warningLevel == 5 ? BatteryWarning::Action : BatteryWarning::None };
 
-    // battery-level-{0..100}[-charging|-charged|-plugged-in]-symbolic
     const Int32 pct { Int32(std::lround(percentage)) };
-    const Int32 level { std::clamp(Int32(std::lround(percentage / 10.0)) * 10, 0, 100) };
-    std::string suffix;
-
-    if (state == 1)                         suffix = "-charging";      // Charging
-    else if (state == 4 && level == 100)    suffix = "-charged";       // Fully charged
-    else if (state == 4 || state == 5)      suffix = "-plugged-in";    // On AC, not charging
-
-    batteryInfo = "Battery " + std::to_string(pct) + " %" + suffix;
-    std::string icon { "battery-level-" + std::to_string(level) + suffix + "-symbolic" };
+    std::string icon { CZBattery::IconName(percentage,
+        state == 1 ? CZBattery::Charging : state == 4 ? CZBattery::Full : state == 5 ? CZBattery::PluggedIn : CZBattery::Discharging) };
+    batteryInfo = "Battery " + std::to_string(pct) + " %";
 
     // Everything updated before telling (once)
     if (pct == batteryPercent && warning == batteryWarning && onPower == batteryOnPower && icon == batteryIcon)
