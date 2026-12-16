@@ -183,17 +183,16 @@ xmlNode *Prop(const std::vector<xmlNode*> &props, const char *ns, const char *na
 
 /* ------------------------------------------- DNS -------------------------------------------- */
 
-std::vector<std::string> LookupSRV(const std::string &domain) noexcept
+std::vector<std::pair<std::string, UInt16>> LookupServers(const std::string &name) noexcept
 {
     struct Record { UInt16 priority, weight, port; std::string target; };
     std::vector<Record> records;
     unsigned char answer[4096];
-    const std::string name { "_caldavs._tcp." + domain };
     const int len { res_query(name.c_str(), ns_c_in, ns_t_srv, answer, sizeof(answer)) };
 
     ns_msg msg;
 
-    if (len <= 0 || ns_initparse(answer, len, &msg) < 0)
+    if (len <= 0 || ns_initparse(answer, std::min<int>(len, sizeof(answer)), &msg) < 0)
         return {};
 
     for (int i = 0; i < ns_msg_count(msg, ns_s_an); i++)
@@ -220,10 +219,50 @@ std::vector<std::string> LookupSRV(const std::string &domain) noexcept
         return a.priority < b.priority || (a.priority == b.priority && a.weight > b.weight);
     });
 
-    std::vector<std::string> urls;
+    std::vector<std::pair<std::string, UInt16>> servers;
 
     for (const auto &r : records)
-        urls.emplace_back("https://" + r.target + (r.port == 443 ? "" : ":" + std::to_string(r.port)));
+        servers.emplace_back(r.target, r.port);
+
+    return servers;
+}
+
+std::vector<std::string> LookupMX(const std::string &domain) noexcept
+{
+    std::vector<std::pair<UInt16, std::string>> records;
+    unsigned char answer[4096];
+    const int len { res_query(domain.c_str(), ns_c_in, ns_t_mx, answer, sizeof(answer)) };
+
+    ns_msg msg;
+
+    if (len <= 0 || ns_initparse(answer, std::min<int>(len, sizeof(answer)), &msg) < 0)
+        return {};
+
+    for (int i = 0; i < ns_msg_count(msg, ns_s_an); i++)
+    {
+        ns_rr rr;
+        char target[NS_MAXDNAME];
+
+        if (ns_parserr(&msg, ns_s_an, i, &rr) == 0 && ns_rr_type(rr) == ns_t_mx && ns_rr_rdlen(rr) >= 3 &&
+            dn_expand(ns_msg_base(msg), ns_msg_end(msg), ns_rr_rdata(rr) + 2, target, sizeof(target)) >= 0 && target[0] != '\0')
+            records.emplace_back(ns_get16(ns_rr_rdata(rr)), Lower(target));
+    }
+
+    std::stable_sort(records.begin(), records.end(), [](const auto &a, const auto &b){ return a.first < b.first; });
+    std::vector<std::string> servers;
+
+    for (const auto &[priority, target] : records)
+        servers.push_back(target);
+
+    return servers;
+}
+
+std::vector<std::string> LookupSRV(const std::string &domain) noexcept
+{
+    std::vector<std::string> urls;
+
+    for (const auto &[target, port] : LookupServers("_caldavs._tcp." + domain))
+        urls.emplace_back("https://" + target + (port == 443 ? "" : ":" + std::to_string(port)));
 
     return urls;
 }

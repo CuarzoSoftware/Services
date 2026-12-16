@@ -39,6 +39,16 @@ namespace CZ
     struct SVCardDAVAddressBook;
     class SVCardDAV;
 
+    struct SVMailServer;
+    struct SVMailSettings;
+    struct SVMailError;
+    struct SVMailDiscovery;
+    class SVMail;
+    class SVMailConnection;
+    class SVIMAP;
+    class SVPOP3;
+    class SVSMTP;
+
     struct SVAccount;
     class SVAccounts;
 };

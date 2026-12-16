@@ -113,11 +113,41 @@ static constexpr std::pair<SVAccount::Service, const char*> ServiceNames[] {
     { SVAccount::Notes,     "notes" },
 };
 
+/// "tls mail.example.com:993 user name"
+static std::string MailServerText(const SVMailServer &s) noexcept
+{
+    const char *security { s.security == SVMailServer::Security::TLS ? "tls" : s.security == SVMailServer::Security::STARTTLS ? "starttls" : "none" };
+    return std::string(security) + " " + s.address() + (s.username.empty() ? "" : " " + s.username);
+}
+
+static SVMailServer ParseMailServer(const std::string &text) noexcept
+{
+    SVMailServer s;
+    std::istringstream in { text };
+    std::string security, address;
+    in >> security >> address;
+    std::getline(in, s.username);
+    s.username = Trim(s.username);
+    s.security = security == "none" ? SVMailServer::Security::None : security == "starttls" ? SVMailServer::Security::STARTTLS : SVMailServer::Security::TLS;
+
+    if (const auto colon { address.rfind(':') }; colon != std::string::npos)
+    {
+        s.port = UInt16(std::atoi(address.c_str() + colon + 1));
+        s.host = address.substr(0, colon);
+
+        if (s.host.starts_with('[') && s.host.ends_with(']'))
+            s.host = s.host.substr(1, s.host.size() - 2);
+    }
+
+    return s;
+}
+
 std::string SVAccount::typeName() const noexcept
 {
     switch (type)
     {
     case Type::CalDAV: return "CalDAV";
+    case Type::Mail:   return mail.protocol == SVMailSettings::Protocol::POP ? "POP" : "IMAP";
     }
 
     return {};
@@ -131,7 +161,7 @@ struct SVAccounts::Private
 
     SVAccounts &self;
     CZBusWorker secrets { CZBusWorker::User, 30000 }; // The keyring (its prompts may take a while)
-    SVWorker network;                                 // CalDAV requests
+    SVWorker network;                                 // CalDAV and mail requests
     std::shared_ptr<CZEventSource> watch;             // inotify: the config dir
     std::string accountsText, accessText;             // As last read or written
 
@@ -210,6 +240,7 @@ void SVAccounts::Private::parseAccounts(const std::string &text) noexcept
     std::istringstream in { text };
     std::string line;
     SVAccount *account {};
+    std::vector<std::string> unknown; // Of types made by later versions
 
     while (std::getline(in, line))
     {
@@ -241,7 +272,14 @@ void SVAccounts::Private::parseAccounts(const std::string &text) noexcept
         const std::string key { Trim(line.substr(0, eq)) }, value { Trim(line.substr(eq + 1)) };
 
         if (key == "Type")
-            account->type = SVAccount::Type::CalDAV; // The only one so far
+        {
+            if (value == "caldav")
+                account->type = SVAccount::Type::CalDAV;
+            else if (value == "mail")
+                account->type = SVAccount::Type::Mail;
+            else
+                unknown.push_back(account->id);
+        }
         else if (key == "Description")
             account->description = value;
         else if (key == "Server")
@@ -254,6 +292,16 @@ void SVAccounts::Private::parseAccounts(const std::string &text) noexcept
             account->calendarHome = value;
         else if (key == "AddressBookHome")
             account->addressBookHome = value;
+        else if (key == "Email")
+            account->email = value;
+        else if (key == "FullName")
+            account->fullName = value;
+        else if (key == "Protocol")
+            account->mail.protocol = value == "pop" ? SVMailSettings::Protocol::POP : SVMailSettings::Protocol::IMAP;
+        else if (key == "Incoming")
+            account->mail.incoming = ParseMailServer(value);
+        else if (key == "Outgoing")
+            account->mail.outgoing = ParseMailServer(value);
         else if (key == "Secret")
             account->secretInFile = value == "file";
         else if (key == "Services")
@@ -269,7 +317,8 @@ void SVAccounts::Private::parseAccounts(const std::string &text) noexcept
     }
 
     // Unknown types or without an id: ignored
-    std::erase_if(self.m_accounts, [](const SVAccount &a){ return a.id.empty() || a.server.empty(); });
+    std::erase_if(self.m_accounts, [&unknown](const SVAccount &a){
+        return a.id.empty() || a.server.empty() || std::find(unknown.begin(), unknown.end(), a.id) != unknown.end(); });
 }
 
 void SVAccounts::Private::parseAccess(const std::string &text) noexcept
@@ -321,14 +370,23 @@ void SVAccounts::Private::saveAccounts() noexcept
                 services += (services.empty() ? "" : ",") + std::string(name);
 
         text += "\n[Account " + a.id + "]\n"
-                "Type=caldav\n"
+                "Type=" + (a.type == SVAccount::Type::Mail ? "mail" : "caldav") + "\n"
                 "Description=" + Clean(a.description) + "\n"
                 "Server=" + Clean(a.server) + "\n"
-                "User=" + Clean(a.username) + "\n"
-                "Principal=" + Clean(a.principal) + "\n"
-                "CalendarHome=" + Clean(a.calendarHome) + "\n"
-                "AddressBookHome=" + Clean(a.addressBookHome) + "\n"
-                "Services=" + services + "\n"
+                "User=" + Clean(a.username) + "\n";
+
+        if (a.type == SVAccount::Type::Mail)
+            text += "Email=" + Clean(a.email) + "\n"
+                    "FullName=" + Clean(a.fullName) + "\n"
+                    "Protocol=" + (a.mail.protocol == SVMailSettings::Protocol::POP ? "pop" : "imap") + "\n"
+                    "Incoming=" + Clean(MailServerText(a.mail.incoming)) + "\n"
+                    "Outgoing=" + Clean(MailServerText(a.mail.outgoing)) + "\n";
+        else
+            text += "Principal=" + Clean(a.principal) + "\n"
+                    "CalendarHome=" + Clean(a.calendarHome) + "\n"
+                    "AddressBookHome=" + Clean(a.addressBookHome) + "\n";
+
+        text += "Services=" + services + "\n"
                 "Secret=" + (a.secretInFile ? "file" : "keyring") + "\n";
     }
 
@@ -567,6 +625,16 @@ void SVAccounts::discoverCalDAV(const std::string &address, const std::string &u
             discovery.addressBookHome = cards.findHome(discovery.server, discovery.principal, failed);
         }
 
+        return [done, discovery = std::move(discovery)]{ if (done) done(discovery); };
+    });
+}
+
+void SVAccounts::discoverMail(const SVMail::Request &request, std::function<void(const SVMailDiscovery&)> done) noexcept
+{
+    const std::atomic<bool> *cancel { &m_imp->network.cancelled() };
+
+    m_imp->network.run([request, cancel, done = std::move(done)]() -> std::function<void()> {
+        SVMailDiscovery discovery { SVMail::Discover(request, cancel) };
         return [done, discovery = std::move(discovery)]{ if (done) done(discovery); };
     });
 }

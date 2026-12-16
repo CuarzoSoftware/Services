@@ -61,6 +61,12 @@ namespace CZ::SVDAVHelpers
 
     std::string XmlEscape(const std::string &s) noexcept;
 
+    /// The target and port of each SRV record of @p name (e.g. "_imaps._tcp.example.com"), by priority.
+    std::vector<std::pair<std::string, UInt16>> LookupServers(const std::string &name) noexcept;
+
+    /// The mail servers (MX records) of @p domain, by priority, lowercase.
+    std::vector<std::string> LookupMX(const std::string &domain) noexcept;
+
     /// "https://target:port" of each `_caldavs._tcp.<domain>` SRV record, by priority.
     std::vector<std::string> LookupSRV(const std::string &domain) noexcept;
 

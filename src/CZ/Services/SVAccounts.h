@@ -3,6 +3,7 @@
 
 #include <CZ/Services/Services.h>
 #include <CZ/Services/SVCalDAV.h>
+#include <CZ/Services/SVMail.h>
 #include <CZ/Core/CZObject.h>
 #include <CZ/Core/CZSignal.h>
 #include <functional>
@@ -17,7 +18,8 @@ struct CZ::SVAccount
     /// The kind of account.
     enum class Type
     {
-        CalDAV  ///< A CalDAV server, with a user name and password
+        CalDAV, ///< A CalDAV server, with a user name and password
+        Mail    ///< Mail servers (IMAP or POP, and SMTP), with a user name and password
     };
 
     /// What the account is used for (bit flags, see services).
@@ -33,17 +35,20 @@ struct CZ::SVAccount
     std::string id;             ///< Unique, never changes (made by SVAccounts::add())
     Type type { Type::CalDAV };
     std::string description;    ///< Its name, shown in lists (e.g. "Work"; the server's name by default)
-    std::string server;         ///< The URL its server answered at
+    std::string server;         ///< The URL its server answered at (Mail: the host of the incoming one)
     std::string username;
     std::string principal;      ///< CalDAV: the user's principal URL
     std::string calendarHome;   ///< CalDAV: where their calendars are
     std::string addressBookHome; ///< CardDAV: where their contacts are (empty: not known, see SVCardDAV::findHome())
+    std::string email;          ///< Mail: its address
+    std::string fullName;       ///< Mail: who its messages are from ("Ana Rojas")
+    SVMailSettings mail;        ///< Mail: its servers
     CZ::UInt32 services { Calendars };  ///< Turned on (see Service)
 
     /// @p service is turned on.
     bool uses(Service service) const noexcept { return services & service; }
 
-    /// "CalDAV".
+    /// "CalDAV", "IMAP" or "POP".
     std::string typeName() const noexcept;
 
     /// @cond INTERNAL
@@ -68,7 +73,7 @@ struct CZ::SVAccount
  *       user runs can read their own files and keyring. It keeps well-behaved apps from using
  *       accounts the user didn't let them use.
  *
- * **System Settings** manages them: discoverCalDAV(), add(), update(), remove(), setAccess().
+ * **System Settings** manages them: discoverCalDAV(), discoverMail(), add(), update(), remove(), setAccess().
  *
  * Shared by the process: see GetOrMake().
  */
@@ -141,6 +146,9 @@ public:
      */
     void discoverCalDAV(const std::string &address, const std::string &username, const std::string &password,
                         std::function<void(const SVCalDAVDiscovery &discovery)> done) noexcept;
+
+    /// Finds the servers of a mail account and signs in to them (see SVMail::Discover()), off the UI thread.
+    void discoverMail(const SVMail::Request &request, std::function<void(const SVMailDiscovery &discovery)> done) noexcept;
 
     /// Done with an operation: an error for the user if it failed.
     using Done = std::function<void(bool ok, const std::string &error)>;
