@@ -36,7 +36,7 @@ struct CZ::SVAudioSelection
     float volume { -1.f };              ///< 0..1, -1 if none
     bool muted { false };
     bool valid { false };               ///< There's a default one
-    std::string node;                   ///< The default node: the device, or the one routing to its channels
+    std::string node {};                ///< The default node: the device, or the one routing to its channels
 };
 
 /// The audio devices and the default ones.

@@ -212,7 +212,7 @@ std::vector<std::pair<std::string, UInt16>> LookupServers(const std::string &nam
         if (target[0] == '\0' || std::strcmp(target, ".") == 0)
             continue;
 
-        records.push_back({ ns_get16(rdata), ns_get16(rdata + 2), ns_get16(rdata + 4), target });
+        records.push_back({ UInt16(ns_get16(rdata)), UInt16(ns_get16(rdata + 2)), UInt16(ns_get16(rdata + 4)), target });
     }
 
     std::stable_sort(records.begin(), records.end(), [](const Record &a, const Record &b){
