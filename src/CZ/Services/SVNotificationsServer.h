@@ -23,8 +23,8 @@ struct sd_bus_slot;
  *   older image_data and icon_data), image-path (and image_path), transient and resident.
  * - Optionally, the notification center's `org.cuarzo.Gazette` at `/org/cuarzo/Gazette` (what
  *   SVNotificationsClient controls): ToggleCenter(s screen), ShowCenter(s screen), HideCenter(),
- *   SetDoNotDisturb(b), GetState() → (b centerShown, b doNotDisturb, u count, s screen), and the
- *   StateChanged(bbus) signal (emitCenterState()).
+ *   SetDoNotDisturb(b), GetState() → (b centerShown, b doNotDisturb, u count, s screen, u unseen), and the
+ *   StateChanged(bbusu) signal (emitCenterState()).
  *
  * @code
  * SVNotificationsServer::Handlers handlers;
@@ -46,6 +46,7 @@ public:
         bool doNotDisturb { false };
         CZ::UInt32 count { 0 };     ///< Notifications in it
         std::string screen;         ///< The screen it's shown on (its name, e.g. "eDP-1"), empty if hidden
+        CZ::UInt32 unseen { 0 };    ///< The ones added since it was last shown
     };
 
     /// What the daemon does with the requests (called on the main thread).

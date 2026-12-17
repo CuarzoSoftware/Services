@@ -39,13 +39,7 @@ SVNotificationsClient::SVNotificationsClient() noexcept
     // Gazette's state
     sd_bus_match_signal_async(bus, &m_stateMatch, nullptr, SVNotification::CenterPath, SVNotification::CenterName, "StateChanged",
         [](sd_bus_message *m, void *data, sd_bus_error *) -> int {
-            int shown { 0 }, dnd { 0 };
-            UInt32 count { 0 };
-            const char *screen { nullptr };
-
-            if (sd_bus_message_read(m, "bbus", &shown, &dnd, &count, &screen) >= 0)
-                static_cast<SVNotificationsClient*>(data)->setState(true, shown, dnd, count, screen ? screen : "");
-
+            static_cast<SVNotificationsClient*>(data)->readState(m);
             return 0;
         }, nullptr, this);
 
@@ -63,7 +57,7 @@ SVNotificationsClient::SVNotificationsClient() noexcept
             if (newOwner && newOwner[0])
                 self->fetchState();
             else
-                self->setState(false, false, false, 0, "");
+                self->setState(false, false, false, 0, "", 0);
 
             return 0;
         }, nullptr, this);
@@ -248,23 +242,35 @@ void SVNotificationsClient::fetchState() noexcept
     sd_bus_call_method_async(m_bus->bus(), &m_fetchSlot, SVNotification::CenterName, SVNotification::CenterPath, SVNotification::CenterName, "GetState",
         [](sd_bus_message *m, void *data, sd_bus_error *) -> int {
             auto *self { static_cast<SVNotificationsClient*>(data) };
-            int shown { 0 }, dnd { 0 };
-            UInt32 count { 0 };
-            const char *screen { nullptr };
 
             // Not running
-            if (sd_bus_message_is_method_error(m, nullptr) || sd_bus_message_read(m, "bbus", &shown, &dnd, &count, &screen) < 0)
-                self->setState(false, false, false, 0, "");
-            else
-                self->setState(true, shown, dnd, count, screen ? screen : "");
+            if (sd_bus_message_is_method_error(m, nullptr) || !self->readState(m))
+                self->setState(false, false, false, 0, "", 0);
 
             return 0;
         }, this, "");
 }
 
-void SVNotificationsClient::setState(bool available, bool centerShown, bool dnd, UInt32 count, const std::string &centerScreen) noexcept
+bool SVNotificationsClient::readState(sd_bus_message *m) noexcept
 {
-    if (m_available == available && m_centerShown == centerShown && m_dnd == dnd && m_count == count && m_centerScreen == centerScreen)
+    int shown { 0 }, dnd { 0 };
+    UInt32 count { 0 }, unseen { 0 };
+    const char *screen { nullptr };
+
+    if (sd_bus_message_read(m, "bbus", &shown, &dnd, &count, &screen) < 0)
+        return false;
+
+    // An older Gazette (still running after an update) doesn't send it
+    if (sd_bus_message_read(m, "u", &unseen) < 0)
+        unseen = 0;
+
+    setState(true, shown, dnd, count, screen ? screen : "", unseen);
+    return true;
+}
+
+void SVNotificationsClient::setState(bool available, bool centerShown, bool dnd, UInt32 count, const std::string &centerScreen, UInt32 unseen) noexcept
+{
+    if (m_available == available && m_centerShown == centerShown && m_dnd == dnd && m_count == count && m_centerScreen == centerScreen && m_unseen == unseen)
         return;
 
     m_available = available;
@@ -272,6 +278,7 @@ void SVNotificationsClient::setState(bool available, bool centerShown, bool dnd,
     m_centerScreen = centerScreen;
     m_dnd = dnd;
     m_count = count;
+    m_unseen = unseen;
     onChanged.notify();
 }
 

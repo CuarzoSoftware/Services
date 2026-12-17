@@ -13,6 +13,7 @@
 #include <vector>
 
 struct sd_bus_slot;
+struct sd_bus_message;
 
 /**
  * @brief The client side of desktop notifications (user bus): sending them, and controlling
@@ -84,6 +85,9 @@ public:
     /// Notifications in the notification center.
     CZ::UInt32 count() const noexcept { return m_count; }
 
+    /// The ones among them never seen: added since the notification center was last shown.
+    CZ::UInt32 unseenCount() const noexcept { return m_unseen; }
+
     /// Shows or hides the notification center on the screen (output) named @p screen (empty: the default one).
     void toggleCenter(const std::string &screen = {}) noexcept;
 
@@ -102,7 +106,8 @@ public:
 private:
     SVNotificationsClient() noexcept;
     void fetchState() noexcept;
-    void setState(bool available, bool centerShown, bool dnd, CZ::UInt32 count, const std::string &centerScreen) noexcept;
+    void setState(bool available, bool centerShown, bool dnd, CZ::UInt32 count, const std::string &centerScreen, CZ::UInt32 unseen) noexcept;
+    bool readState(sd_bus_message *m) noexcept;
 
     std::shared_ptr<CZ::CZBus> m_bus;
     sd_bus_slot *m_stateMatch {}, *m_ownerMatch {}, *m_actionMatch {}, *m_closedMatch {};
@@ -122,7 +127,7 @@ private:
     std::set<CZ::UInt32> m_sent; // Ids of ours not closed yet
 
     bool m_available { false }, m_centerShown { false }, m_dnd { false };
-    CZ::UInt32 m_count { 0 };
+    CZ::UInt32 m_count { 0 }, m_unseen { 0 };
     std::string m_centerScreen;
 };
 
