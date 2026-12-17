@@ -150,6 +150,9 @@ public:
     /// Finds the servers of a mail account and signs in to them (see SVMail::Discover()), off the UI thread.
     void discoverMail(const SVMail::Request &request, std::function<void(const SVMailDiscovery &discovery)> done) noexcept;
 
+    /// Signs in to the servers of @p settings, and only them (see SVMail::Check()), off the UI thread.
+    void checkMail(const SVMailSettings &settings, const std::string &password, std::function<void(const SVMailDiscovery &discovery)> done) noexcept;
+
     /// Done with an operation: an error for the user if it failed.
     using Done = std::function<void(bool ok, const std::string &error)>;
 

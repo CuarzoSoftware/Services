@@ -639,6 +639,16 @@ void SVAccounts::discoverMail(const SVMail::Request &request, std::function<void
     });
 }
 
+void SVAccounts::checkMail(const SVMailSettings &settings, const std::string &password, std::function<void(const SVMailDiscovery&)> done) noexcept
+{
+    const std::atomic<bool> *cancel { &m_imp->network.cancelled() };
+
+    m_imp->network.run([settings, password, cancel, done = std::move(done)]() -> std::function<void()> {
+        SVMailDiscovery discovery { SVMail::Check(settings, password, cancel) };
+        return [done, discovery = std::move(discovery)]{ if (done) done(discovery); };
+    });
+}
+
 void SVAccounts::add(SVAccount account, const std::string &password, Done done) noexcept
 {
     account.id = NewId();

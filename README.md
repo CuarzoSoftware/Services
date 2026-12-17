@@ -32,6 +32,7 @@ audio->onChanged.subscribe(this, [audio]{ /* audio->state() */ });
 | `CZ::SVNowPlaying` | What's playing (MPRIS media players): title, artist, artwork, play/pause, previous/next |
 | `CZ::SVNotificationsClient` | Desktop notifications from an app: sending them (to any daemon), their actions; controlling [Gazette](https://github.com/CuarzoSoftware/Gazette)'s notification center and Do Not Disturb |
 | `CZ::SVNotificationsServer` | The protocol side of a notifications daemon (Gazette uses it): reads what's sent into an `SVNotification`, emits its signals, serves the notification center's interface |
+| `CZ::SVAccountProfile` | The Internet accounts (`SVAccounts`) in a file, without their passwords: a configuration profile (`.mobileconfig`), which macOS and iOS also open |
 
 ## Dependencies
 

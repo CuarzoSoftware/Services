@@ -52,6 +52,7 @@ namespace CZ
     struct SVAccount;
     class SVAccounts;
     class SVAccountSync;
+    class SVAccountProfile;
 };
 
 #endif // CZ_SERVICES_H

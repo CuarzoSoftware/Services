@@ -13,7 +13,9 @@ static constexpr int AnswerTimeoutMs { 60000 };
 
 bool SVMailServer::local() const noexcept
 {
-    return host == "localhost" || host.starts_with("127.") || host == "::1";
+    // The IP addresses 127.x.x.x, not a name that starts like one ("127.example.com")
+    return host == "localhost" || host == "::1" ||
+        (host.starts_with("127.") && host.find_first_not_of("0123456789.") == std::string::npos);
 }
 
 std::string SVMailServer::address() const noexcept

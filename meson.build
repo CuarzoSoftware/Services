@@ -56,6 +56,10 @@ cz_services_dep = declare_dependency(
     include_directories : ['./src/', './src/CZ'],
     link_with : cz_services)
 
+# -------------- TESTS --------------
+
+test('account-profile', executable('cz-services-profile-tests', 'tests/profile-tests.cpp', dependencies : [cz_services_dep], install : false))
+
 pkg.generate(
     cz_services,
     name: 'Services',
