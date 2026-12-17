@@ -75,6 +75,18 @@ SVNotificationsClient::SVNotificationsClient() noexcept
             return 0;
         }, nullptr, this);
 
+    sd_bus_match_signal_async(bus, &m_tokenMatch, nullptr, SVNotification::FreedesktopPath, SVNotification::FreedesktopName, "ActivationToken",
+        [](sd_bus_message *m, void *data, sd_bus_error *) -> int {
+            auto *self { static_cast<SVNotificationsClient*>(data) };
+            UInt32 id { 0 };
+            const char *token {};
+
+            if (sd_bus_message_read(m, "us", &id, &token) >= 0 && token && self->m_sent.contains(id))
+                self->onActivationToken.notify(id, token);
+
+            return 0;
+        }, nullptr, this);
+
     sd_bus_match_signal_async(bus, &m_closedMatch, nullptr, SVNotification::FreedesktopPath, SVNotification::FreedesktopName, "NotificationClosed",
         [](sd_bus_message *m, void *data, sd_bus_error *) -> int {
             auto *self { static_cast<SVNotificationsClient*>(data) };
@@ -99,6 +111,7 @@ SVNotificationsClient::~SVNotificationsClient() noexcept
     sd_bus_slot_unref(m_ownerMatch);
     sd_bus_slot_unref(m_actionMatch);
     sd_bus_slot_unref(m_closedMatch);
+    sd_bus_slot_unref(m_tokenMatch);
 }
 
 /* ------------------------------------------ Sending ------------------------------------------ */

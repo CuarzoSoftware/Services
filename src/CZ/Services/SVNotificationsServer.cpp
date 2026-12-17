@@ -276,6 +276,7 @@ static const sd_bus_vtable NotificationsVTable[]
     SD_BUS_METHOD("GetServerInformation", "", "ssss", GetServerInformation, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_SIGNAL("NotificationClosed", "uu", 0),
     SD_BUS_SIGNAL("ActionInvoked", "us", 0),
+    SD_BUS_SIGNAL("ActivationToken", "us", 0),
     SD_BUS_VTABLE_END
 };
 
@@ -414,6 +415,13 @@ void SVNotificationsServer::emitClosed(UInt32 id, SVNotification::CloseReason re
     if (m_running)
         sd_bus_emit_signal(m_bus->bus(), SVNotification::FreedesktopPath, SVNotification::FreedesktopName,
             "NotificationClosed", "uu", id, UInt32(reason));
+}
+
+void SVNotificationsServer::emitActivationToken(UInt32 id, const std::string &token) noexcept
+{
+    if (m_running && !token.empty())
+        sd_bus_emit_signal(m_bus->bus(), SVNotification::FreedesktopPath, SVNotification::FreedesktopName,
+            "ActivationToken", "us", id, token.c_str());
 }
 
 void SVNotificationsServer::emitActionInvoked(UInt32 id, const std::string &action) noexcept

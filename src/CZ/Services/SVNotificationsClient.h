@@ -62,6 +62,15 @@ public:
     /// Closes a notification sent from here (its banner, and from the notification center).
     void close(CZ::UInt32 id) noexcept;
 
+    /**
+     * @brief An xdg-activation token for the action of a notification sent from here that's
+     *        invoked next (emitted right before onActionInvoked, when the server sends one).
+     *
+     * Pass it to the window to raise (or to the app started, as `XDG_ACTIVATION_TOKEN`): without
+     * one the compositor may leave it behind the others.
+     */
+    CZ::CZSignal<CZ::UInt32 /*id*/, const std::string& /*token*/> onActivationToken;
+
     /// An action of a notification sent from here was invoked ("default": it was clicked).
     CZ::CZSignal<CZ::UInt32 /*id*/, const std::string& /*action*/> onActionInvoked;
 
@@ -110,7 +119,7 @@ private:
     bool readState(sd_bus_message *m) noexcept;
 
     std::shared_ptr<CZ::CZBus> m_bus;
-    sd_bus_slot *m_stateMatch {}, *m_ownerMatch {}, *m_actionMatch {}, *m_closedMatch {};
+    sd_bus_slot *m_stateMatch {}, *m_ownerMatch {}, *m_actionMatch {}, *m_closedMatch {}, *m_tokenMatch {};
     sd_bus_slot *m_fetchSlot {};
 
     // Calls waiting for their reply (released with the instance: no reply reaches a dead one)

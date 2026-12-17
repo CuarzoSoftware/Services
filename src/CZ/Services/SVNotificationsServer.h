@@ -19,7 +19,7 @@ struct sd_bus_slot;
  *   [Desktop Notifications Specification](https://specifications.freedesktop.org/notification-spec/latest/) 1.2):
  *   Notify (its arguments and hints read into an SVNotification), CloseNotification,
  *   GetCapabilities, GetServerInformation, and the NotificationClosed / ActionInvoked signals
- *   (emitClosed(), emitActionInvoked()). Hints read: urgency, desktop-entry, image-data (and the
+ *   (emitClosed(), emitActivationToken(), emitActionInvoked()). Hints read: urgency, desktop-entry, image-data (and the
  *   older image_data and icon_data), image-path (and image_path), transient and resident.
  * - Optionally, the notification center's `org.cuarzo.Gazette` at `/org/cuarzo/Gazette` (what
  *   SVNotificationsClient controls): ToggleCenter(s screen), ShowCenter(s screen), HideCenter(),
@@ -102,6 +102,12 @@ public:
 
     /// NotificationClosed: tells its app.
     void emitClosed(CZ::UInt32 id, SVNotification::CloseReason reason) noexcept;
+
+    /**
+     * ActivationToken (spec 1.2): an xdg-activation token for the app to raise its window with,
+     * sent right before emitActionInvoked(). Nothing is sent if @p token is empty.
+     */
+    void emitActivationToken(CZ::UInt32 id, const std::string &token) noexcept;
 
     /// ActionInvoked: tells its app ("default": the notification was clicked).
     void emitActionInvoked(CZ::UInt32 id, const std::string &action) noexcept;
