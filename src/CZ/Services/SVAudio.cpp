@@ -727,7 +727,7 @@ void SVAudio::startMonitor() noexcept
         return;
     }
 
-    m_monitorSource = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int fd, UInt32 events, CZEventSource *source) {
+    m_monitorSource = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int fd, UInt32 events, CZEventSource *) {
         char buf[1024];
         ssize_t n;
         bool changed { false };
@@ -754,7 +754,9 @@ void SVAudio::startMonitor() noexcept
         // pactl quit (e.g. the audio server restarted): again in a while
         if (n == 0 || (events & (EPOLLHUP | EPOLLERR)))
         {
-            source->setEvents(0); // Stop polling the dead pipe until restarted (startMonitor())
+            // Drop the dead pipe: epoll reports a hang-up whatever the events, so setEvents(0) would leave it
+            // firing (100% CPU, and the retry restarted forever). CZCore keeps the source alive until this returns.
+            m_monitorSource.reset();
             m_retryTimer->start(3000);
             m_refreshTimer->start(150);
         }
@@ -790,13 +792,13 @@ void SVAudio::startInputLevel(const std::string &name) noexcept
         return;
     }
 
-    m_levelSource = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int fd, UInt32 events, CZEventSource *source) {
+    m_levelSource = CZEventSource::Make(fd, EPOLLIN, CZOwn::Own, [this](int fd, UInt32 events, CZEventSource *) {
         handleLevelData(fd);
 
         // parec quit (e.g. the device is gone): no level until started again
         if (events & (EPOLLHUP | EPOLLERR))
         {
-            source->setEvents(0);
+            m_levelSource.reset(); // As the monitor's: a hung-up pipe can't be silenced with setEvents(0)
             m_level = 0.f;
             onInputLevel.notify(0.f);
         }
