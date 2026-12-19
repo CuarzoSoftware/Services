@@ -56,7 +56,8 @@ public:
          * @brief Notify: shows @p notification (its summary and body as sent, see PlainText()).
          *
          * Required. Returns its id: notification.replaces if that one is still there (updated in
-         * place), else a new one (never 0).
+         * place), else a new one. 0 refuses it: its app gets an error
+         * (org.freedesktop.Notifications.Error.Rejected).
          */
         std::function<CZ::UInt32(const SVNotification &notification)> notify;
 

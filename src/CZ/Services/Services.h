@@ -27,6 +27,7 @@ namespace CZ
     struct SVNotification;
     class SVNotificationsClient;
     class SVNotificationsServer;
+    struct SVNotificationApps;
 
     struct SVDAVResource;
     class SVDAV;

@@ -130,7 +130,7 @@ static SVNotification::Image ReadImageData(sd_bus_message *m) noexcept
 
 /* -------------------------------- org.freedesktop.Notifications -------------------------------- */
 
-static int Notify(sd_bus_message *m, void *data, sd_bus_error *)
+static int Notify(sd_bus_message *m, void *data, sd_bus_error *error)
 {
     auto *server { static_cast<SVNotificationsServer*>(data) };
     const char *appName {}, *appIcon {}, *summary {}, *body {};
@@ -224,6 +224,12 @@ static int Notify(sd_bus_message *m, void *data, sd_bus_error *)
     sd_bus_message_read(m, "i", &n.timeoutMs);
 
     const UInt32 id { server->handlers().notify ? server->handlers().notify(n) : 0 };
+
+    // Refused (e.g. no app to tell it's from)
+    if (id == 0)
+        return sd_bus_error_set(error, "org.freedesktop.Notifications.Error.Rejected",
+            "Notifications must say which app they're from: the desktop-entry hint (its desktop file id)");
+
     return sd_bus_reply_method_return(m, "u", id);
 }
 
